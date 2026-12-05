@@ -38,8 +38,10 @@ const std::vector<int> STAR_N = {100, 1000, 10000, 100000};  // Experiment 3
 const int START_COUNT = 8;              // Section 7.10: 5-10 distinct starts including 0
 const std::uint64_t START_SEED = 710;   // recorded seed for sampling and ordering the starts
 
-constexpr int TIMED_RUNS = 5;           // after one untimed warm-up
-constexpr double MIN_BATCH_NS = 1e6;    // executions shorter than this are batched
+// 30 runs instead of the report's 5 (Maricq et al., OSDI'18): enough for a nonparametric
+// 95% CI of the median. 10 ms batches keep short executions above timer/scheduler noise.
+constexpr int TIMED_RUNS = 30;          // after one untimed warm-up
+constexpr double MIN_BATCH_NS = 1e7;    // executions shorter than this are batched
 
 struct Options { int seeds = 10; int max_n = INT_MAX; };
 
@@ -369,8 +371,9 @@ int main(int argc, char** argv) {
 #else
         const char* mode = "time";
 #endif
-        std::printf("{\"mode\": \"%s\", \"compiler\": \"%s\", \"flags\": \"%s\", \"cplusplus\": %ld}\n", mode,
-                    __VERSION__, MST_FLAGS, static_cast<long>(__cplusplus));
+        std::printf("{\"mode\": \"%s\", \"compiler\": \"%s\", \"flags\": \"%s\", \"cplusplus\": %ld, "
+                    "\"timed_runs\": %d, \"min_batch_ns\": %.0f}\n", mode, __VERSION__, MST_FLAGS,
+                    static_cast<long>(__cplusplus), TIMED_RUNS, MIN_BATCH_NS);
         return 0;
     }
     std::printf("exp,family,variant,weights,n,m,seed,start,algo,metric,run,batch,value\n");

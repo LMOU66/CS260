@@ -4,6 +4,9 @@ C++ implementation and experiment harness for the midterm report
 *Comparing Prim's and Kruskal's Algorithms for Minimum Spanning Trees*
 (`Nussair_Yousef_Mouheb_Midterm_Report.pdf`). Section numbers below refer to that report.
 
+Results: [REPORT.md](REPORT.md) (summary) and [results/runs/README.md](results/runs/README.md)
+(what each figure and CSV contains).
+
 ```
 src/
   graph.hpp           Edge, AdjEdge, Graph, adjacency build, memory accounting   (A.3, A.4)
@@ -37,11 +40,16 @@ the same with `-DMST_COUNT` for `build/bench_count`, and `g++ -std=c++17 -O2 src
 ## Run the experiments
 
 ```sh
-py scripts/run_experiments.py --pilot     # 2 seeds, n <= 10^4 -> results/pilot/  (~30 s)
+py scripts/run_experiments.py --pilot     # 2 seeds, n <= 10^4 -> results/pilot/
 py scripts/analyze.py results/pilot       # tables + figures for the pilot
-py scripts/run_experiments.py             # full design, 10 seeds -> results/
-py scripts/analyze.py                     # results/tables/*.csv, results/figures/*.png
+py scripts/run_experiments.py --out results/runs/local   # full design, 10 seeds
+py scripts/analyze.py                     # pools results/runs/*/ -> results/runs/{tables,figures}
 ```
+
+On the ROCS cluster, `cluster/rocs_mst.sbatch` runs the full design as one job on one CPU-only node,
+writing `results/runs/<jobid>/`. Its header shows how to submit repeated jobs on both nodes.
+`analyze.py` treats each subdirectory as one job, pools its runs per graph, and reports the
+variability between jobs.
 
 `--only bridge decrease` runs a subset; `--seeds` and `--max-n` override the defaults.
 Size grids are constants at the top of `src/bench.cpp`; adjust them there after the pilot.
@@ -103,11 +111,14 @@ These are the points the report says will be fixed and documented before data co
   Dense edge count: m = ⌊d·n(n−1)/2⌋, computed in integers.
 * **Timing (7.5):**
   * `steady_clock`, one thread.
-  * One untimed warm-up per task, then 5 timed runs. The task order is reversed on every other
-    run, which alternates Prim and Kruskal.
+  * One untimed warm-up per task, then 30 timed runs. The task order is reversed on every other
+    run, which alternates Prim and Kruskal. This departs from the report's 5 runs: following
+    Maricq et al. (OSDI'18), each graph's median gets a nonparametric 95% confidence interval
+    from order statistics (5 runs are too few for one), and repeated jobs on different nodes
+    and at different times capture variability between machines.
   * Every execution starts from fresh state. Allocation, initialization and the destruction of
     the result are all inside the timed region.
-  * When one execution takes less than 1 ms, executions are repeated back to back. `batch`
+  * When one execution takes less than 10 ms, executions are repeated back to back. `batch`
     records the count, and the value is the time per execution.
   * Graph generation, verification and CSV output are outside the timed regions.
 * **Timing boundaries:**

@@ -1,10 +1,12 @@
 """Summarize raw measurements and draw the planned plots (report Section 9.1).
 
-    py scripts/analyze.py                  # reads results/,       writes results/tables, results/figures
-    py scripts/analyze.py results/pilot    # reads results/pilot/, writes results/pilot/tables, ...
+    py scripts/analyze.py                  # reads results/runs/*/, writes results/runs/tables, .../figures
+    py scripts/analyze.py results/pilot    # reads results/pilot/,  writes results/pilot/tables, ...
 
-Per graph: median of the 5 timed runs (all runs are kept in the raw CSVs).
-Per configuration: median and min-max across the generated instances (seeds).
+Each subdirectory of the input is one job (one node, one time); its runs are pooled per graph.
+Per graph: median of all timed runs with a nonparametric 95% CI (Maricq et al., OSDI'18), and the
+same for the per-run paired ratio t_Prim / t_Kruskal. Per configuration: median and min-max across
+the generated instances (seeds). With several jobs, between_jobs.csv shows node/time variability.
 """
 import sys
 from pathlib import Path
@@ -16,7 +18,7 @@ import pandas as pd
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-RES = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "results"
+RES = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "results" / "runs"
 TAB, FIG = RES / "tables", RES / "figures"
 GRAPH = ["exp", "family", "variant", "weights", "n", "m", "seed", "start"]
 CONFIG = ["exp", "family", "variant", "weights", "n", "m", "start"]  # a graph without its seed
@@ -37,8 +39,25 @@ plt.rcParams.update({"axes.grid": True, "grid.color": "#e6e6e6", "grid.linewidth
 
 
 def load(kind):
-    files = sorted(RES.glob(f"*_{kind}.csv"))
-    return pd.concat([pd.read_csv(f) for f in files], ignore_index=True) if files else pd.DataFrame()
+    files = sorted(f for f in RES.rglob(f"*_{kind}.csv") if TAB not in f.parents)
+    return pd.concat([pd.read_csv(f).assign(job=f.parent.name) for f in files], ignore_index=True) \
+        if files else pd.DataFrame()
+
+
+def median_ci(v):
+    """Nonparametric 95% CI of the median from order statistics (Le Boudec); NaN if too few runs."""
+    v, n = np.sort(v), len(v)
+    lo, hi = int(np.floor((n - 1.96 * np.sqrt(n)) / 2)), int(np.ceil(1 + (n + 1.96 * np.sqrt(n)) / 2))
+    return (v[lo - 1], v[hi - 1]) if lo >= 1 and hi <= n else (np.nan, np.nan)
+
+
+def per_graph(df):
+    """Median of all timed runs of one graph (pooled over jobs) and its 95% CI."""
+    g = df.groupby(GRAPH + ["algo", "metric"])
+    out = g.agg(value=("value", "median"), run_min=("value", "min"), run_max=("value", "max"),
+                runs=("value", "count"), batch=("batch", "first")).reset_index()
+    out[["ci_lo", "ci_hi"]] = np.array([median_ci(v.to_numpy()) for _, v in g["value"]])
+    return out
 
 
 def across_seeds(df):
@@ -153,9 +172,9 @@ def start_figure(tg, cs):
         s = d[d.family == fam].sort_values("start")
         x = np.arange(len(s))
         ax = axes[0][col]
-        ax.errorbar(x, s.value / 1e6, yerr=[(s.value - s.run_min) / 1e6, (s.run_max - s.value) / 1e6],
+        ax.errorbar(x, s.value / 1e6, yerr=[(s.value - s.ci_lo) / 1e6, (s.ci_hi - s.value) / 1e6],
                     color=SLOTS[0], marker="o", linestyle="none", capsize=2)
-        ax.set(xticks=x, xticklabels=s.start.astype(str), ylabel="Prim core time (ms)", title=f"{fam}: median, run min-max")
+        ax.set(xticks=x, xticklabels=s.start.astype(str), ylabel="Prim core time (ms)", title=f"{fam}: median, 95% CI")
         c = cs[(cs.exp == "start") & (cs.family == fam) & (cs.metric == "key_decreases")].sort_values("start")
         axes[1][col].bar(np.arange(len(c)), c["median"], color=SLOTS[0], width=0.6)
         axes[1][col].tick_params(axis="x", labelrotation=45)
@@ -194,17 +213,31 @@ def main():
     if t.empty and c.empty:
         sys.exit(f"no *_time.csv / *_count.csv in {RES}")
 
-    tg = pd.DataFrame(columns=GRAPH + ["algo", "metric", "value", "run_min", "run_max", "batch"])
+    tg = pd.DataFrame(columns=GRAPH + ["algo", "metric", "value", "run_min", "run_max", "runs", "batch",
+                                       "ci_lo", "ci_hi"])
     ts = ratios = pd.DataFrame(columns=CONFIG + ["algo", "metric", "median", "lo", "hi", "graphs"])
     if not t.empty:
-        tg = t.groupby(GRAPH + ["algo", "metric"], as_index=False).agg(
-            value=("value", "median"), run_min=("value", "min"), run_max=("value", "max"), batch=("batch", "first"))
+        tg = per_graph(t)
         ts = across_seeds(tg)
-        p = tg[(tg.algo == "prim") & tg.metric.isin(["core_ns", "total_ns"])]
-        k = tg[(tg.algo == "kruskal") & (tg.metric == "core_ns")][GRAPH + ["value"]]  # Kruskal total = core
-        r = p.merge(k, on=GRAPH, suffixes=("_p", "_k"))
-        r = r.assign(value=r.value_p / r.value_k, algo="prim/kruskal")
-        ratios = across_seeds(r)
+        # Paired ratio per timed run: same job, same run index (adjacent in time, alternating order).
+        p = t[(t.algo == "prim") & t.metric.isin(["core_ns", "total_ns"])]
+        k = t[(t.algo == "kruskal") & (t.metric == "core_ns")][GRAPH + ["job", "run", "value"]]  # total = core
+        r = p.merge(k, on=GRAPH + ["job", "run"], suffixes=("_p", "_k"))
+        rg = per_graph(r.assign(value=r.value_p / r.value_k, algo="prim/kruskal"))
+        rg["decided"] = (rg.ci_hi < 1) | (rg.ci_lo > 1)  # CI excludes a tie
+        ratios = across_seeds(rg).merge(
+            rg.groupby(CONFIG + ["algo", "metric"], as_index=False).decided.mean(), on=CONFIG + ["algo", "metric"])
+        rg.to_csv(TAB / "ratio_per_graph.csv", index=False)
+        width = (tg.ci_hi - tg.ci_lo) / tg.value / 2
+        print(f"{t.job.nunique()} job(s), {tg.runs.median():.0f} runs per graph; CI half-width <= 2% / 5% "
+              f"of the median: {(width <= .02).mean():.1%} / {(width <= .05).mean():.1%} of graphs; "
+              f"paired ratio decided (CI excludes 1): {rg.decided.mean():.1%} of graphs")
+        if t.job.nunique() > 1:
+            j = t.groupby(GRAPH + ["algo", "metric", "job"]).value.median().unstack("job")
+            j["job_spread"] = j.max(axis=1) / j.min(axis=1) - 1
+            j.reset_index().to_csv(TAB / "between_jobs.csv", index=False)
+            print("between-job spread of per-graph medians (max/min - 1):",
+                  j.job_spread.quantile([.5, .9, .99]).round(3).to_dict())
         norm = tg[tg.metric == "core_ns"].copy()
         norm["value"] = norm.value / (norm.m * np.log2(norm.n))
         tg.to_csv(TAB / "timing_per_graph.csv", index=False)

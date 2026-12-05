@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-05T17:03:00",
+  "host": "mcnode42",
+  "os": "Linux-5.15.0-122-generic-x86_64-with-glibc2.35",
+  "cpu": "AMD EPYC 9754 128-Core Processor",
+  "ram_gib": 1511.2,
+  "python": "3.12.12",
+  "code_revision": "99ec071a2b33d81425e134df7ab39d2cba499f0b",
+  "builds": [
+    {
+      "mode": "time",
+      "compiler": "11.4.0",
+      "flags": "-O2",
+      "cplusplus": 201703,
+      "timed_runs": 30,
+      "min_batch_ns": 10000000
+    },
+    {
+      "mode": "count",
+      "compiler": "11.4.0",
+      "flags": "-O2",
+      "cplusplus": 201703,
+      "timed_runs": 30,
+      "min_batch_ns": 10000000
+    }
+  ],
+  "seeds": 10,
+  "max_n": null,
+  "experiments": [
+    "matrix",
+    "weights",
+    "bridge",
+    "decrease",
+    "adjorder",
+    "ties",
+    "start"
+  ]
+}

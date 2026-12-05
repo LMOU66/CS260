@@ -1,0 +1,64 @@
+== node: mcnode42  job: 94068  start: 2026-12-05T17:23:25+00:00
+CPU(s):                               256
+Model name:                           AMD EPYC 9754 128-Core Processor
+Thread(s) per core:                   2
+CPU max MHz:                          3100.3411
+CPU min MHz:                          1500.0000
+L3 cache:                             256 MiB (16 instances)
+g++ (Ubuntu 11.4.0-1ubuntu1~22.04) 11.4.0
+Python 3.12.12
+55305 checks, 0 failures
+== pinning benchmark to core 64
+{
+  "date": "2026-12-05T17:23:31",
+  "host": "mcnode42",
+  "os": "Linux-5.15.0-122-generic-x86_64-with-glibc2.35",
+  "cpu": "AMD EPYC 9754 128-Core Processor",
+  "ram_gib": 1511.2,
+  "python": "3.12.12",
+  "code_revision": "99ec071a2b33d81425e134df7ab39d2cba499f0b",
+  "builds": [
+    {
+      "mode": "time",
+      "compiler": "11.4.0",
+      "flags": "-O2",
+      "cplusplus": 201703,
+      "timed_runs": 30,
+      "min_batch_ns": 10000000
+    },
+    {
+      "mode": "count",
+      "compiler": "11.4.0",
+      "flags": "-O2",
+      "cplusplus": 201703,
+      "timed_runs": 30,
+      "min_batch_ns": 10000000
+    }
+  ],
+  "seeds": 10,
+  "max_n": null,
+  "experiments": [
+    "matrix",
+    "weights",
+    "bridge",
+    "decrease",
+    "adjorder",
+    "ties",
+    "start"
+  ]
+}
+matrix    time    717.1 s -> results/runs/94068/matrix_time.csv
+matrix    count    43.7 s -> results/runs/94068/matrix_count.csv
+weights   time    140.5 s -> results/runs/94068/weights_time.csv
+weights   count     3.9 s -> results/runs/94068/weights_count.csv
+bridge    time     96.6 s -> results/runs/94068/bridge_time.csv
+bridge    count     2.2 s -> results/runs/94068/bridge_count.csv
+decrease  time    124.1 s -> results/runs/94068/decrease_time.csv
+decrease  count     4.3 s -> results/runs/94068/decrease_count.csv
+adjorder  time     11.8 s -> results/runs/94068/adjorder_time.csv
+adjorder  count     0.2 s -> results/runs/94068/adjorder_count.csv
+ties      time     43.0 s -> results/runs/94068/ties_time.csv
+ties      count     1.4 s -> results/runs/94068/ties_count.csv
+start     time     13.4 s -> results/runs/94068/start_time.csv
+start     count     0.8 s -> results/runs/94068/start_count.csv
+== done: 2026-12-05T17:43:34+00:00

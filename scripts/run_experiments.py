@@ -79,9 +79,10 @@ def main():
     ap.add_argument("--seeds", type=int, default=10)
     ap.add_argument("--max-n", type=int, default=None)
     ap.add_argument("--pilot", action="store_true", help="2 seeds, n <= 10000, output in results/pilot")
+    ap.add_argument("--out", help="output directory (default results/ or results/pilot)")
     args = ap.parse_args()
 
-    out = ROOT / "results" / ("pilot" if args.pilot else "")
+    out = Path(args.out) if args.out else ROOT / "results" / ("pilot" if args.pilot else "")
     out.mkdir(parents=True, exist_ok=True)
     seeds = 2 if args.pilot else args.seeds
     max_n = 10000 if args.pilot and args.max_n is None else args.max_n
@@ -90,6 +91,7 @@ def main():
 
     env = {
         "date": datetime.datetime.now().isoformat(timespec="seconds"),
+        "host": platform.node(),
         "os": platform.platform(),
         "cpu": cpu_name(),
         "ram_gib": ram_gib(),
@@ -110,7 +112,7 @@ def main():
             t0 = time.time()
             with open(target, "w", newline="") as f:
                 subprocess.run([binary(build, f"bench_{mode}"), exp, *extra], stdout=f, check=True)
-            print(f"{exp:9s} {mode:5s} {time.time() - t0:7.1f} s -> {target.relative_to(ROOT)}")
+            print(f"{exp:9s} {mode:5s} {time.time() - t0:7.1f} s -> {target}")
 
 
 if __name__ == "__main__":

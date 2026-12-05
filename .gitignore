@@ -2,3 +2,4 @@ build/
 results/pilot/
 __pycache__/
 run_full.log
+results/legacy_*/
