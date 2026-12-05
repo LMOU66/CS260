@@ -4,8 +4,55 @@ C++ implementation and experiment harness for the midterm report
 *Comparing Prim's and Kruskal's Algorithms for Minimum Spanning Trees*
 (`Nussair_Yousef_Mouheb_Midterm_Report.pdf`). Section numbers below refer to that report.
 
-Results: [REPORT.md](REPORT.md) (summary) and [results/runs/README.md](results/runs/README.md)
-(what each figure and CSV contains).
+## Start here
+
+| I want to… | Go to |
+|---|---|
+| Understand the project and results in 5 minutes | [REPORT.md](REPORT.md) |
+| Know what each figure or CSV means | [results/runs/README.md](results/runs/README.md) |
+| See the figures | [results/runs/figures/](results/runs/figures/) |
+| Get exact numbers, with 95% CIs | [results/runs/tables/](results/runs/tables/) (`ratio_summary.csv` first) |
+| Read the algorithms | [src/prim.hpp](src/prim.hpp), [src/kruskal.hpp](src/kruskal.hpp) |
+| Rerun everything on the ROCS cluster | [cluster/rocs_mst.sbatch](cluster/rocs_mst.sbatch), then `python3 scripts/analyze.py` |
+| Check the design and theory | the midterm report PDF (sections 3–7) |
+
+### Key results
+
+Measured on AMD EPYC 9754, 120 timed runs per graph, 95% confidence intervals.
+
+- **Dense graphs: Prim wins**, 7–12× faster at n = 2000. As few as 1–5% of edges ever update Prim's heap, while
+  Kruskal must sort all of them.
+- **Sparse and structured graphs: Kruskal usually wins**, at n ≈ 10⁵:
+  - sparse m = 2n: 2.2×
+  - star: 3×
+  - grid: 1.7×
+  The advantage flips to Prim as edges per vertex grow (m = 8n).
+- **Every predicted operation count was confirmed exactly.** Huge differences in counts give small differences in
+  time: 250× more edge checks cost +3%, and 500× more heap updates cost ×1.9.
+- **Prim's start vertex barely matters**: under 1.1% difference, except a path graph at 13%.
+- **The theory's Θ(m log n) holds, but cache and memory effects set the constants**, and they decide the winner.
+
+### Presentation kit
+
+A suggested slide order, all figures from `results/runs/figures/`:
+
+| # | Slide | Figure | One-line message |
+|---|---|---|---|
+| 1 | Problem and algorithms | figures in the midterm PDF (§2–4) | MST = cheapest set of links connecting everything; Prim grows a tree, Kruskal sorts edges |
+| 2 | Theory | table in [REPORT.md](REPORT.md) | both are Θ(m log n), so no winner is expected from theory alone |
+| 3 | Method | none | 7 experiments, 10 random graphs per setting, 120 runs per graph on 2 nodes, nonparametric 95% CIs |
+| 4 | **Main result** | `matrix_ratio.png` | below 1 = Prim faster: Prim wins dense graphs, Kruskal wins sparse and structured ones |
+| 5 | Scaling | `matrix_sparse.png`, `matrix_dense.png` | the crossover depends on edges per vertex |
+| 6 | Theory vs. practice | `matrix_normalized.png` | time ÷ (m log n) isn't flat: memory hierarchy matters |
+| 7 | Exp 1: bridge | `bridge.png` | 250× more checks, +3% time: sorting dominates Kruskal |
+| 8 | Exp 2: heap updates | `decrease.png` | 500× more decrease-keys, only ×1.9 time |
+| 9 | Exp 3: adjacency order | `adjorder.png` | same answer and same updates; 0 vs 1.57 M heap swaps; +45% time |
+| 10 | Exp 4: ties | `ties.png` | random tie order: 4.4× slower Kruskal |
+| 11 | Weights and memory | `weights.png`, `memory.png` | equal weights make both much faster; Prim's adjacency lists cost the most memory |
+| 12 | Start vertex | `start.png` | the start vertex doesn't materially matter |
+| 13 | Takeaways and limits | Limits section in [REPORT.md](REPORT.md) | the winner depends on density and structure; one machine and compiler were tested |
+
+## Repository layout
 
 ```
 src/
@@ -21,7 +68,13 @@ src/
   bench.cpp           experiment driver -> CSV                                    (7)
 scripts/
   run_experiments.py  runs both builds for every experiment, records environment  (7.5)
-  analyze.py          medians, paired ratios, normalized time, plots              (9.1)
+  analyze.py          medians, 95% CIs, paired ratios, normalized time, plots     (9.1)
+cluster/
+  rocs_mst.sbatch     one full run on one ROCS CPU-only node
+results/runs/
+  <jobid>/            raw CSVs per cluster job (needed to replot)
+  tables/, figures/   analysis output; README.md explains every file
+REPORT.md             results summary
 ```
 
 ## Build and test
